@@ -53,6 +53,8 @@ def graphs(h):
                 part = (row[2] - cut) // H
                 assert 0 <= part < 6
                 batches[part].append(row)
+            # Срез 0 нужен для статических соседей даже без запросов в первом часу.
+            # Для остальных срезов берём только часы, завершившиеся к началу данного часа.
             for part in sorted(set(batches) | {0}):
                 snap = g.snapshot(raw, part, cut + part * H)
                 if snap is None:
@@ -135,6 +137,8 @@ def base(h):
                 context.get("live_bm", []),
                 context.get("intent", []),
             ]
+            # Складываем обратные ранги, так как шкалы источников различаются.
+            # Добавка 20 сглаживает отрыв первых позиций. Возвраты оцениваются отдельно.
             votes = {}
             for src in sources:
                 assert not blocked.intersection(src)

@@ -42,6 +42,8 @@ cols = cfg["columns"]
 
 def read(p, c):
     meta = json.loads(c.read_text())
+    # Смещения заданы в часах назад. Последнее 24-часовое окно целей
+    # должно закрыться до начала шестичасового окна запросов.
     assert meta["columns"] == cols and min(meta["dates"]) - 24 >= h + 6
     if p.suffix == ".txt":
         m = lgb.Booster(model_file=str(p))
@@ -66,6 +68,8 @@ net.eval()
 
 
 def norm(x, g):
+    # g содержит локальный номер запроса для каждой строки. При равных
+    # оценках всех кандидатов модель даёт нулевой вклад в порядок.
     v = np.bincount(g)
     mu = np.bincount(g, weights=x) / v
     y = x - mu[g]
@@ -75,6 +79,8 @@ def norm(x, g):
 db.execute(
     f"create temp table req as select request_id,user_id u,anchor_item_id a,anchor_view_offset_us t,microcat_id m,region_id r,location_id l from '{R}/requests.parquet' join '{R}/public_dataset/catalog.parquet' on anchor_item_id=item_id"
 )
+# Фильтр по всей выданной истории применяется только после расчёта оценок.
+# В онлайне список контактов ограничен временем запроса.
 db.execute(f"""create temp table ban as select distinct user_id u,item_id i from '{R}/public_dataset/history.parquet'
    semi join req on user_id=req.u where event_type='first_text_message'""")
 ban = dict(db.sql("select u,list(i) from ban group by u").fetchall())
@@ -113,6 +119,8 @@ for j, data in enumerate(dataset.blocks(h, limit=100)):
     scores = 0.75 * norm(ensemble, g) + 0.25 * norm(deep.astype("float64"), g)
     assert np.isfinite(scores).all()
     pos = data["pos"].astype(int) - 1
+    # Пустые позиции коротких списков уходят в конец. При равенстве оценок
+    # стабильная сортировка сохраняет исходный порядок кандидатов.
     mat = np.full((hi - lo, 100), -np.inf)
     mat[gid - lo, pos] = scores
     for j, order in enumerate(np.argsort(-mat, kind="stable"), lo):
@@ -133,6 +141,8 @@ print("requests", len(rows), "removed in top10", dropped, "short before backfill
 if short:
     db.execute("create temp table short(u int,a int,t bigint,m int,r int,l int)")
     db.executemany("insert into short values (?,?,?,?,?,?)", short)
+    # Берём до 20 вариантов, поскольку часть из них уже может быть в десятке.
+    # Сначала идут известные к просмотру объявления, затем учитываем локацию.
     fallback = db.sql(f"""with c as (select item_id i,microcat_id m,region_id r,location_id loc
           from '{R}/public_dataset/catalog.parquet' semi join short on microcat_id=short.m and region_id=short.r),
         s as (select item_id i,min(event_time_offset_us) first_ts,countif(event_time_offset_us < -21600000000) popularity

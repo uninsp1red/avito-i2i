@@ -11,6 +11,8 @@ import pandas as pd
 def indexed(path):
     out = {}
     for line in path.open("rb"):
+        # Формат emit фиксирует u и a первыми полями. Читаем только ключ,
+        # чтобы не разворачивать все списки соседей в памяти одновременно.
         key = tuple(int(s.split(b":")[-1]) for s in line.split(b",", 2)[:2])
         out[key] = line
     return out

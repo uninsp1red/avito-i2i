@@ -39,6 +39,8 @@ def build(h):
         where e.i!=s.a and e.t>s.t and e.t<=s.t+{72 * H}
         and (e.w=5 or (s.w=1 and e.k<=s.k+16 and e.t<=s.t+{H // 2}))
         and (s.w=1 or e.w=5)""")
+    # Для каждого горизонта отбираем исходные события, у которых к t0
+    # полностью прошло окно наблюдения за сообщениями.
     horizons = [H // 2, 2 * H, 6 * H, 24 * H, 72 * H]
     parts = [
         f"countif(x=1 and y=5 and ts<{t0 - v} and dt<={v})::int msg{k}"
@@ -54,6 +56,8 @@ def build(h):
        where ts<{t0 - H // 2} group by a,i
        having vv+fav+fm+mm+msg0+msg1+msg2+msg3+msg4>0)
        to '{path(h)}/edges.parquet' (format parquet,compression zstd)""")
+    # Свежая пара доступна только по окончании 30 минут от первого события.
+    # В sources.py время ready дополнительно проверяется относительно среза.
     sql(f"""copy (select a,i,ts+{H // 2} ready,y/sqrt(dist) weight
         from edges where x=1 and dt<={H // 2} and ts>={t0 - H // 2})
         to '{path(h)}/updates.parquet' (format parquet)""")

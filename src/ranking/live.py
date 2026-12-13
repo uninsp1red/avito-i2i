@@ -50,6 +50,8 @@ def update(events, queries, centroids):
                     )
         geo = centroids.get((u, a), {})
 
+        # Для новых объявлений без вектора используем сходство с локацией,
+        # совпадение с локацией якоря и накопленный к запросу вес событий.
         def key(i):
             loc = fresh[i]
             return (-geo.get(loc, 0) - 0.12 * (l == loc) - 0.08 * np.log1p(mass[i]), i)

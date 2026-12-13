@@ -37,6 +37,7 @@ def prepare(db, cutoff):
         f"""SELECT user_id u, anchor_item_id a,anchor_view_offset_us t,m,r,l
         FROM '{ROOT}/requests.parquet' JOIN items ON anchor_item_id=i""",
     )
+    # Пустое поле сохраняет схему запросов. Истинные цели доступны только в evaluate.py.
     run("labels", "SELECT u,a,[]::INTEGER[] truth FROM queries")
     run("eval_q", "FROM queries")
     run(

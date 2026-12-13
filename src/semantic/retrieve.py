@@ -8,6 +8,8 @@ def nearest(x, c):
 
 def residual(x):
     rng = np.random.default_rng(42)
+    # Каждый из трёх уровней кодирует остаток после предыдущего уровня.
+    # Поэтому общий префикс обозначает сходство разной степени детализации.
     rem = x.copy()
     codes = []
     sample = rng.choice(len(x), min(4096, len(x)), replace=False)

@@ -105,6 +105,8 @@ def candidates(h):
                 continue
             a = key[1]
             n, first, recent = meta.get(a, (0, None, 0))
+            # Новые и популярные опоры обновляем ежечасно, остальные раз в три часа.
+            # Округляем время вниз, чтобы не использовать незавершённый интервал.
             period = 1 if (recent >= 5 or n >= 40 or first is None or first >= t0 - 24 * H) else 3
             snap = t0 + ((t - t0) // (period * H)) * period * H
             assert t0 <= snap <= t
@@ -112,6 +114,8 @@ def candidates(h):
             ai = lookup.get(a)
             anchor = emb[ai] if ai is not None else p
             ac = graph[ai] if ai is not None else g
+            # При 12 просмотрах вклад опоры и профиля равный. Без вектора опоры
+            # семантический канал полностью опирается на профиль и групповые статистики.
             lam = n / (n + 12) if ai is not None else 0
             groupslice = groups.get(a, slice(0, 0))
             old = edges["i"][groupslice]
@@ -196,6 +200,8 @@ def candidates(h):
             # Candidate model features use source positions and scores, no target or raw identifiers.
             union = np.array(list(dict.fromkeys(orig[88:] + tw + sum(lists, []))), np.int32)
             j = locate(union)
+            # searchsorted возвращает позицию вставки даже для отсутствующего товара.
+            # Маска не даёт приписать ему признаки соседнего вектора.
             ok = ids[j] == union
             row = {i: r for r, i in enumerate(union.tolist())}
             ranks = np.full((len(row), 9), 999, np.float32)

@@ -36,6 +36,8 @@ def split_requests():
     db.execute(f"""create temp table extra as select q.*,microcat_id m,region_id r from '{extra}' q
         anti join '{req}' using(request_id) join '{DATA}/catalog.parquet' on anchor_item_id=item_id""")
     markets = db.sql("select m,r,count(*) from extra group by 1,2 order by 3 desc,1,2").fetchall()
+    # Каждую следующую пару «микрокатегория, регион» целиком отдаём наименее
+    # загруженной части. Так для одного сегмента не приходится дважды строить граф.
     loads = [0] * 12
     assign = []
     for m, r, n in markets:
@@ -127,6 +129,8 @@ def process(src, *, data=DATA, keep_pool=False):
         )
     (job / "src/cache").mkdir(exist_ok=True)
     for k, script in enumerate(STAGES):
+        # Метка появляется только после успешного этапа. Кеш относится к одной версии
+        # данных, кода и весов. При их смене нужен новый каталог .work.
         flag = job / f"{k}.ok"
         if flag.exists():
             continue

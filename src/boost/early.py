@@ -40,6 +40,8 @@ def prepare(hours):
         SELECT user_id u,item_id i,event_time_offset_us t,
         CASE event_type WHEN 'view' THEN 1 WHEN 'favorite' THEN 2 ELSE 3 END::TINYINT e
         FROM history WHERE event_time_offset_us>={start - 168 * H} AND event_time_offset_us<{start}""")
+    # AutoRec работает внутри сегмента. Для словаря нужны ≥5 просмотров объявления
+    # и ≥100 таких объявлений в сегменте. Остальные обслуживают другие источники.
     db.execute("""CREATE TEMP TABLE vocab AS
         WITH active AS (SELECT i,countif(e=1) n FROM past GROUP BY i HAVING countif(e=1)>=5),
         segmented AS (

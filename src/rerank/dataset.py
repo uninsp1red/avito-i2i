@@ -124,6 +124,8 @@ def blocks(h, limit=100):
     parts = ",".join(f"coalesce(b.{k},999) {k}" for k in origcols)
     extra = "pre_rank pre_score tw_rank tw_score anchor_sim interest semantic links source_count".split()
     more = ",".join("c." + col for col in extra)
+    # Границы блоков проходят между покупателями. Ни одна группа кандидатов
+    # не распадается при расчёте признаков и нормировке оценок.
     grouped = np.r_[0, np.flatnonzero(np.diff(keys[:, 0])) + 1, len(keys)]
     bounds = [0]
     for g in grouped[1:]:
@@ -195,6 +197,8 @@ def blocks(h, limit=100):
         assert len(bad) == db.execute("select count(*) from sel").fetchall()[0][0]
         for k, v in data.items():
             if k not in ["gid", "pos"]:
+                # Пропуски кодируем тем же значением, что и при обучении. Ноль может
+                # означать наблюдаемое отсутствие событий.
                 data[k] = np.ma.filled(v.astype("float32"), -1.0)
         counts[0] += len(bad)
         counts[1] += hi - lo

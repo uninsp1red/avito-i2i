@@ -11,6 +11,8 @@ def build_sources(snap, rows):
     anchor = sparse.csr_matrix(
         (np.full((a >= 0).sum(), 2.0, F), (np.flatnonzero(a >= 0), a[a >= 0])), shape=q.shape
     )
+    # В context якорю присвоен вес 2. Вычитаем его, чтобы разделить
+    # сходство с текущим объявлением и интерес к остальной истории.
     profile = q - anchor
     profile.eliminate_zeros()
     num = np.diff(x.indptr).astype(F)

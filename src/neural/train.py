@@ -70,6 +70,8 @@ def make_query(a, t, events, idx, length):
             blocked.add(i)
         if i in idx:
             seq.append((idx[i], e))
+    # События с временем t отсекаются выше. Сам просмотр известен из запроса,
+    # поэтому явно добавляем только его, если якорь есть в словаре.
     if a in idx:
         seq.append((idx[a], 1))
     return seq[-length:], blocked

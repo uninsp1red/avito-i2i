@@ -96,6 +96,7 @@ def snapshot(raw, part, cut):
     people, ui = np.unique(d["u"][original], return_inverse=True)
     items, first, ii = np.unique(d["i"][original], return_index=True, return_inverse=True)
     loc = d["l"][original][first]
+    # Вес ребра затухает вдвое за 96 часов. Логарифм ограничивает вклад повторов.
     vals = (
         np.sqrt(strength[sel]) * (1 + 0.2 * np.log(freq[sel])) * np.exp2((t[sel] - cut) / (H * 96))
     ).astype(F)
@@ -119,6 +120,8 @@ def context(rows, items, people):
                 ban.add(i)
             if i in idx:
                 history[i] += (3 if e == 2 else 1) * 2 ** ((ts - t) / (48 * H))
+        # Якорь добавляется один раз с фиксированным весом, даже если его уже смотрели.
+        # Веса остальных опор зависят от частоты и давности взаимодействий.
         history.pop(a, None)
         seeds = history.most_common(12)
         if a in idx:
@@ -182,6 +185,8 @@ def swing(X, anchors):
 
 
 def als(X, Q, items, banned):
+    # В ALS допускаем объявления как минимум с тремя покупателями.
+    # На малых матрицах пропускаем этот источник, сохраняя строку для каждого запроса.
     active = np.flatnonzero(np.asarray(X.getnnz(axis=0)) >= 3)
     if len(active) < 64 or X.shape[0] < 64:
         return [[] for _ in banned]

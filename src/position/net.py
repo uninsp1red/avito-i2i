@@ -58,6 +58,8 @@ class RankNet(nn.Module):
         d = self.deep(x0)
 
         # FM over numeric and categorical fields, categorical embeddings shared with DNN.
+        # Квадрат суммы минус сумма квадратов учитывает каждую пару дважды.
+        # Множитель 0,5 ниже оставляет один вклад на пару без явного перебора.
         pair = (x @ self.v + e.sum(1)).square() - x.square() @ self.v.square() - e.square().sum(1)
         z = self.linear(x) + self.bias(c).sum(1) + 0.5 * pair.sum(1, keepdim=True) + self.out(d)
         return z.flatten()

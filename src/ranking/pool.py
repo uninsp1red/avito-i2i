@@ -14,6 +14,8 @@ def generate(control, base, hist, long, live, fresh, mode):
     if mode in ("fresh", "both"):
         base = extra(base, hist, fresh)
     pred = merge(base, hist, long, [])
+    # Сохраняем первую десятку базового пула при расширении. Финальный
+    # ранжировщик затем может изменить порядок всех кандидатов.
     return list(dict.fromkeys(control[:10] + pred))[: len(long)]
 
 

@@ -16,6 +16,8 @@ def work(h):
 
 def assign(orig, li):
     front = list(dict.fromkeys(orig[:88] + li + orig[88:100]))[:100]
+    # Из 36 предложений до 12 попадают в сотню. Резервируем ещё 24 места
+    # в хвосте исходного пула до удаления дублей. 124 = 100 + 24.
     keep = max(0, len(orig) - 124)
     seen = set(front)
     more = [i for i in orig[100:] if i not in seen]
@@ -53,6 +55,8 @@ def run(h):
 
             lookup = {i: j for j, i in enumerate(union.tolist())}
             idx = [lookup[i] for i in pool[88:]]
+            # В матрице сходств сначала идут 88 сохранённых позиций, затем объединение
+            # кандидатов. Индексы предранжировщика относятся только ко второй части.
             sel = np.r_[np.arange(88), np.array(idx, dtype=int) + 88]
             ranks = np.argsort(order) + 1
             tw = np.where(f[:, 1] <= 48, f[:, 1], 999)
@@ -61,11 +65,15 @@ def run(h):
             arr[:, 1] = a
             arr[:, 2] = pool
             arr[:, 3] = np.arange(1, len(pool) + 1)
+            # Первые 88 позиций не проходили предранжирование. Значение −1 отмечает
+            # пропуск, а 999 означает отсутствие в конкретном источнике.
             arr[:88, 4:7] = -1
             arr[88:, 4] = ranks[idx]
             arr[88:, 5] = score[idx]
             arr[88:, 6] = tw[idx]
             arr[:, 7:11] = v[sel]
+            # Порядок столбцов задан в sources.candidates. Столбец 28 хранит вес пары,
+            # столбец 9 — число источников, предложивших кандидата.
             arr[88:, 11] = f[idx, 28]
             arr[88:, 12] = f[idx, 9]
             arr[:88, 11:] = -1
