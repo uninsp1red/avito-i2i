@@ -1,14 +1,9 @@
 {
-  "tag": "pair_random",
   "dates": [
     192,
     144,
     96
   ],
-  "lists": 94708,
-  "pairs": 947080,
-  "seed": 42,
-  "weight_sum": 94708.0,
   "columns": [
     "pos",
     "original_pos",
@@ -105,15 +100,5 @@
     "saveall",
     "velocity",
     "acceleration"
-  ],
-  "epochs": 5,
-  "batch_lists": 384,
-  "loss": [
-    0.4084261485920286,
-    0.37459350232161265,
-    0.36112344128414803,
-    0.3503984291909358,
-    0.3408209260827047
-  ],
-  "seconds": 9.577465833164752
+  ]
 }

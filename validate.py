@@ -85,45 +85,21 @@ def check(file, extra=False, requests=None):
     return report
 
 
-def export(parts, extra=False, *, subset=False):
+def export(parts, extra=False):
     """Align predictions to the original Parquet order, validating before publication."""
     L.mkdir(exist_ok=True)
     suffix = "_extra" if extra else ""
     out = L / f"answer{suffix}.csv"
     tmp = out.with_suffix(".tmp")
-    how = "inner" if subset else "left"
+
     with duckdb.connect(config={"threads": 2}) as db:
         src = [str(f) for f in parts]
         db.execute(f"""copy (with q as (select request_id,row_number() over() ord from '{R}/public_dataset/requests{suffix}.parquet')
             select p.request_id,p.item_ids from read_csv({src},header=true,all_varchar=true,delim=',') p
-            {how} join q using(request_id) order by ord) to '{tmp}' (format csv,header true)""")
+            left join q using(request_id) order by ord) to '{tmp}' (format csv,header true)""")
     check(tmp, extra)
     tmp.replace(out)
     return out
-
-
-def compare(actual, reference):
-    """Compare by request_id, keeping rank changes separate from changes of membership."""
-    with reference.open(encoding="utf-8") as f:
-        ref = {row["request_id"]: row["item_ids"].split() for row in csv.DictReader(f)}
-    changed = top1 = composition = 0
-    with actual.open(encoding="utf-8") as f:
-        for row in csv.DictReader(f):
-            a = ref.pop(row["request_id"])
-            b = row["item_ids"].split()
-            changed += a != b
-            top1 += a[:1] != b[:1]
-            composition += set(a) != set(b)
-    assert not ref
-    identical = hashlib.file_digest
-    with actual.open("rb") as a, reference.open("rb") as b:
-        same = identical(a, "sha256").digest() == identical(b, "sha256").digest()
-    print(
-        dict(
-            changed=changed, top1_changed=top1, composition_changed=composition, byte_identical=same
-        )
-    )
-    return same
 
 
 if __name__ == "__main__":

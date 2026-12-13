@@ -36,15 +36,14 @@ q = pd.DataFrame(keys, columns=["u", "a"]).merge(
     q, on=["u", "a"], validate="one_to_one", how="left"
 )
 assert np.array_equal(keys, q[["u", "a"]])
-cfg = json.loads((E / "ablate/logs/final_full_ndcg.json").read_text())
+cfg = json.loads((E / "models/ranker.json").read_text())
 cols = cfg["columns"]
 
 
-def read(p, c):
-    meta = json.loads(c.read_text())
+def read(p):
     # Смещения заданы в часах назад. Последнее 24-часовое окно целей
     # должно закрыться до начала шестичасового окна запросов.
-    assert meta["columns"] == cols and min(meta["dates"]) - 24 >= h + 6
+    assert min(cfg["dates"]) - 24 >= h + 6
     if p.suffix == ".txt":
         m = lgb.Booster(model_file=str(p))
         assert m.feature_name() == cols
@@ -56,12 +55,10 @@ def read(p, c):
 
 
 models = [
-    read(E / f"rerank/final_{tag}.{ext}", E / f"rerank/logs/final_{tag}.json")
+    read(E / f"models/final_{tag}.{ext}")
     for tag, ext in [("hundred", "cbm"), ("wide", "cbm"), ("lambda", "txt")]
 ]
-netcfg = json.loads((E / "mining/logs/final_pair_random.json").read_text())
-assert min(netcfg["dates"]) - 24 >= h + 6 and netcfg["columns"] == cols
-stats, state = torch.load(E / "mining/models/final_pair_random.pt", weights_only=True)
+stats, state = torch.load(E / "models/deepfm.pt", weights_only=True)
 net = RankNet(len(cols))
 net.load_state_dict(state)
 net.eval()

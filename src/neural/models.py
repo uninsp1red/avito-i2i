@@ -25,7 +25,7 @@ class AutoRec(nn.Module):
     def score(self, i, e):
         return self.dec(self.encode(i, e))
 
-    def loss(self, i, e, negatives):
+    def loss(self, i, e):
         # Exact weighted squared reconstruction via the decoder Gram matrix.
         # Avoid materializing a [batch, catalog] tensor and its gradient.
         h = self.encode(i, e)

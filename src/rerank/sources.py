@@ -13,8 +13,6 @@ import numpy as np
 from collections import Counter
 from itertools import zip_longest
 
-METHODS = ["direct", "multi", "relevance", "pair", "semantic", "mix", "adaptive", "pre"]
-
 
 def vec(x):
     return x / np.maximum(1e-6, np.linalg.norm(x, axis=-1, keepdims=True))
@@ -78,11 +76,11 @@ def candidates(h):
     }
     db.close()
     teacher = rt.Towers()
-    weights = rt.B
+    weights = B.parent / "models"
     teacher.load_state_dict(torch.load(weights / "tower.pt", weights_only=True))
     teacher.eval()
     tally = Counter()
-    for ids, lookup, x, emb, graph, profiles in rt.markets(h, False):
+    for ids, lookup, x, emb, graph, profiles in rt.markets(h):
         code, _ = residual(emb)
         pop = np.expm1(4 * x[:, 0])
         item = teacher.item(torch.from_numpy(x)).detach().numpy()
@@ -99,7 +97,7 @@ def candidates(h):
         def locate(items):
             return np.searchsorted(ids, items).clip(max=len(ids) - 1)
 
-        for key, seq, size, blocked, u, p, g, _ in profiles:
+        for key, seq, size, blocked, u, p, g in profiles:
             t, orig = base[key]
             if len(orig) < 100:
                 continue

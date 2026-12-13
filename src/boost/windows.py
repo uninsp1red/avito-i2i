@@ -81,7 +81,7 @@ def graphs(h):
                     )
                 if part in batches:
                     batch = batches[part]
-                    emit(hour, batch, g.generate(snap, batch, True))
+                    emit(hour, batch, g.generate(snap, batch))
                     emit(context, batch, contextual.build_sources(snap, batch))
             if j % 100 == 0:
                 print(h, "graphs", j, time.monotonic() - start, flush=True)
@@ -123,7 +123,7 @@ def base(h):
         for u, a, n, ids, score in map(json.loads, (CACHE / f"neural_{h}/auto8.jsonl").open())
     }
     with (p / "base.jsonl").open("w") as f:
-        for u, a, n, long, _ in map(json.loads, (CACHE / f"neural_{h}/long.jsonl").open()):
+        for u, a, n, long in map(json.loads, (CACHE / f"neural_{h}/long.jsonl").open()):
             t, m, r = ctx.pop((u, a))
             alt, _, blocked = timeline(ev.get((u, m, r), ()), t, a)
             seen = set(alt)
@@ -146,7 +146,7 @@ def base(h):
                     votes[i] = votes.get(i, 0) + 1 / (20 + k)
             f.write(
                 json.dumps(
-                    [u, a, list(votes), list(votes.values()), alt, long, False, False],
+                    [u, a, list(votes), list(votes.values()), alt, long],
                     separators=(",", ":"),
                 )
                 + "\n"

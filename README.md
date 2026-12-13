@@ -19,7 +19,7 @@ uv run --frozen python validate.py outputs/answer.csv outputs/answer_extra.csv
 uv run --frozen python evaluate.py --hours 24
 ```
 
-Без `--extra` рассчитывается только `outputs/answer.csv`. Веса ранжировщика хранятся в `src/`, кеш и логи — в `.work/`.
+Без `--extra` рассчитывается только `outputs/answer.csv`. Веса ранжировщика хранятся в `src/models/`, кеш и логи — в `.work/`.
 
 ## Валидация
 

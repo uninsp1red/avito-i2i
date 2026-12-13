@@ -27,7 +27,7 @@ def assign(orig, li):
 def run(h):
     assert h == 0
     m = CatBoostClassifier()
-    m.load_model(str(B.parent / "next" / "pre.cbm"))
+    m.load_model(str(B.parent / "models" / "pre.cbm"))
     db = duckdb.connect(config={"threads": 2, "memory_limit": "800MB"})
     p = work(h)
     # The first 88 slots are protected. The pre-ranker competes for the remaining slots.

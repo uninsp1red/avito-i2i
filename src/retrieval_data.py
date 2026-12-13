@@ -1,4 +1,4 @@
-"""Time-safe snapshots for the retrieval src, independent of the last day."""
+"""Prepare the pre-window retrieval index and query histories."""
 
 import time
 import duckdb
@@ -20,47 +20,21 @@ def build(hours):
         db.execute(f"COPY ({sql}) TO '{folder / name}.parquet' (FORMAT PARQUET, COMPRESSION ZSTD)")
         print(hours, name, round(time.monotonic() - clock, 1), flush=True)
 
-    for name in ("local", "region", "knn", "contacts"):
+    for name in ("local", "region", "knn"):
         save(name, "FROM " + name)
     save(
         "queries",
-        """SELECT q.*,truth,first_u>=t new_user,first_t>=t new_anchor
-        FROM eval_q q JOIN labels USING(u,a) JOIN prior USING(u) JOIN stats ON stats.i=q.a
-        ORDER BY u,m,r,t,a""",
+        """SELECT * FROM eval_q ORDER BY u,m,r,t,a""",
     )
     save(
         "profiles",
         """SELECT p.* FROM profiles p SEMI JOIN eval_q USING(u,m,r)
         ORDER BY u,m,r,t,i,e""",
     )
-    save(
-        "targets",
-        f"""
-        WITH exploded AS (SELECT u,a,t,unnest(truth) i FROM eval_q JOIN labels USING(u,a))
-        SELECT u,a,i,first_t IS NULL OR first_t>=t cold,
-               first_t IS NULL unseen_at_cutoff,first_t>={start} AND first_t<t since_snapshot
-        FROM exploded LEFT JOIN stats USING(i)""",
-    )
-    save("n", "SELECT count(*) n FROM queries")
-    # A local feed for low-support items: recently observed, with early engagement.
     db.execute(f"""CREATE TEMP TABLE activity AS
         SELECT i,count(*) FILTER(WHERE e=0) v,count(*) FILTER(WHERE e=1) f,
                count(*) FILTER(WHERE e=2) c, count(DISTINCT u) buyers
         FROM events WHERE t >= {start - 24 * H} AND t<{start} GROUP BY i""")
-    save(
-        "fresh",
-        f"""
-        SELECT m,r,l,i,row_number() OVER(PARTITION BY m,r,l
-        ORDER BY buyers + 2*f + 4*c DESC, i) pos
-        FROM activity JOIN pool USING(i) WHERE first_t>={start - 24 * H}
-        QUALIFY pos<=100""",
-    )
-    save(
-        "hot",
-        """SELECT m,r,l,i,row_number() OVER(PARTITION BY m,r,l
-        ORDER BY buyers + 2*f + 4*c DESC, i) pos FROM activity JOIN pool USING(i)
-        QUALIFY pos<=100""",
-    )
     # Directed transitions from each of the 5 most recent events (views/messages).
     save(
         "direct",

@@ -1,4 +1,4 @@
-"""Train on completed future-contact windows, search each frozen weekly market."""
+"""Encode each request against a frozen weekly market."""
 
 from pathlib import Path
 import json
@@ -16,7 +16,6 @@ test_dates = [48, 24]
 assert min(train_dates) - 24 >= max(test_dates) + 6
 torch.set_num_threads(3)
 torch.manual_seed(42)
-rng = np.random.default_rng(42)
 
 
 class Towers(nn.Module):
@@ -40,7 +39,7 @@ def norm(v):
     return v / max(np.linalg.norm(v), 1e-7)
 
 
-def markets(h, train):
+def markets(h):
     db = duckdb.connect(config={"threads": 3})
     root = C / f"sid_{h}" if h in (48, 96) else C / f"rank_{h}"
     start = -(h + 6) * H
@@ -54,12 +53,9 @@ def markets(h, train):
         for u, m, r, events in db.execute(f"""select u,m,r,list([i,t,e] order by t,i,e)
         from '{C}/{h}/profiles.parquet' group by u,m,r""").fetchall()
     }
-    label = ",truth" if train else ""
     q = {
-        (u, a): (m, r, v)
-        for u, a, m, r, *v in db.execute(
-            f"select u,a,m,r{label} from '{C}/{h}/queries.parquet'"
-        ).fetchall()
+        (u, a): (m, r)
+        for u, a, m, r in db.execute(f"select u,a,m,r from '{C}/{h}/queries.parquet'").fetchall()
     }
     stats = db.execute(
         f"""select i,views7,msg7,views24,fav24,msg24,first_age from '{C}/{h}/features.parquet' order by i"""
@@ -88,7 +84,7 @@ def markets(h, train):
         def profiles():
             for u, a, t, l, ban in rows:
                 assert start <= t < -h * H
-                cat, region, truth = q[u, a]
+                cat, region = q[u, a]
                 ordered = []
                 seen = set()
                 blocked = {a}
@@ -119,7 +115,7 @@ def markets(h, train):
                     ],
                     np.float32,
                 )
-                yield (u, a), ordered, len(seen), blocked, ux, p, g, truth
+                yield (u, a), ordered, len(seen), blocked, ux, p, g
 
         yield ids, lookup, x, emb, graph, profiles()
     db.close()

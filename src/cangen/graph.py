@@ -1,6 +1,6 @@
 """Generate independent shortlists, never reading labels for scoring."""
 
-from collections import defaultdict, Counter
+from collections import Counter
 import duckdb
 import numpy as np
 from scipy import sparse
@@ -149,41 +149,6 @@ def remove_self(M, users):
     return M
 
 
-def swing(X, anchors):
-    # Bounded Swing: up to 24 buyers, preferring short profiles.
-    from itertools import combinations
-
-    B = X.tocsc()
-    sizes = np.diff(X.indptr)
-    cache = {}
-    profiles = {}
-    for a in set(anchors):
-        if a < 0:
-            cache[a] = {}
-            continue
-        us = B.indices[B.indptr[a] : B.indptr[a + 1]]
-        us = us[np.argsort(sizes[us], kind="stable")[:24]]
-        for u in us:
-            if u not in profiles:
-                profiles[u] = set(X.indices[X.indptr[u] : X.indptr[u + 1]].tolist())
-        score = defaultdict(float)
-        for u, v in combinations(us, 2):
-            common = profiles[u] & profiles[v]
-            if len(common) > 1:
-                w = 1 / (1 + len(common))
-                for i in common:
-                    if i != a:
-                        score[i] += w
-        cache[a] = score
-    ri, ci, val = [], [], []
-    for j, a in enumerate(anchors):
-        for i, s in cache[a].items():
-            ri.append(j)
-            ci.append(i)
-            val.append(s)
-    return sparse.csr_matrix((val, (ri, ci)), shape=(len(anchors), X.shape[1]), dtype=F)
-
-
 def als(X, Q, items, banned):
     # В ALS допускаем объявления как минимум с тремя покупателями.
     # На малых матрицах пропускаем этот источник, сохраняя строку для каждого запроса.
@@ -210,9 +175,9 @@ def als(X, Q, items, banned):
     return result
 
 
-def generate(snap, rows, online=False):
+def generate(snap, rows):
     people, items, loc, X = snap
-    Q, A, U, banned = context(rows, items, people)
+    Q, _, U, banned = context(rows, items, people)
     degree = np.diff(X.indptr).astype(F)
     pop = np.asarray(X.getnnz(axis=0), dtype=F)
     out = {}
@@ -239,29 +204,6 @@ def generate(snap, rows, online=False):
     walk = remove_self(scaled(Q, 1 / (pop + 2)) @ binary.T, U)
     rp = scaled(walk, 1 / degree) @ binary
     emit("rp3", scaled(rp, (pop + 1) ** -0.35))
-    if not online:
-        emit("p3", rp)
-        # BM25 documents are items, terms are buyers.
-        bm = X.copy()
-        idf = np.log1p((len(items) - degree + 0.5) / (degree + 0.5))
-        den = 1.2 * (0.25 + 0.75 * pop / pop.mean())
-        bm.data *= 2.2 / (bm.data + den[bm.indices])
-        bm = scaled(bm, idf[:, None])
-        emit("bm25", remove_self(Q @ bm.T, U) @ bm)
-        # Directed high-value transitions from common buyers.
-        emit("strong", scaled(user, (pop + 2) ** -0.5))
-        emit("swing", swing(X, A))
-        out["als"] = als(X, Q, items, banned)
-        anchor = sparse.csr_matrix(
-            (np.ones((A >= 0).sum(), F), (np.flatnonzero(A >= 0), A[A >= 0])), shape=Q.shape
-        )
-        emit(
-            "anchor",
-            scaled(
-                remove_self(anchor @ X.T, U).multiply((1 / norm)[None, :]) @ X,
-                1 / (pop + 5) ** 0.35,
-            ),
-        )
     return out
 
 

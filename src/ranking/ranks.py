@@ -1,6 +1,6 @@
 """Export source ranks, with 999 for absent candidates. Labels never enter this stage."""
 
-from paths import folder, HERE, CACHE
+from paths import folder, CACHE
 import json
 import time
 import numpy as np
@@ -20,7 +20,6 @@ def indexed(path):
 
 def run(h):
     p = folder(h)
-    choice = json.loads((HERE / "pool.json").read_text())["choice"]
     src = [
         ("hourly", ["user", "rp3", "geo"]),
         ("context", ["only_anchor", "only_history", "live_bm", "intent"]),
@@ -53,9 +52,9 @@ def run(h):
         db.unregister("df")
         chunk.clear()
 
-    for j, line in enumerate((p / "variants.jsonl").open(), 1):
-        u, a, variants, ctrl, graph, live, fresh, hist, keys, weights = json.loads(line)
-        ids = variants[choice]
+    for j, line in enumerate((p / "pool.jsonl").open(), 1):
+        u, a, ids, ctrl, graph, live, fresh, hist, keys, weights = json.loads(line)
+
         loc = {i: k for k, i in enumerate(ids)}
         arr = np.full((len(ids), 5 + len(names)), 999.0, dtype=np.float64)
         arr[:, 0] = u

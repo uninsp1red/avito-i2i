@@ -27,26 +27,12 @@ def residual(x):
     return np.stack(codes, axis=1), norm(x - rem)
 
 
-def prefix(codes, Q):
-    # Each matching prefix contributes the query mass on that prefix.
-    out = []
-    ids = np.zeros(len(codes), np.int32)
-    for k in range(codes.shape[1]):
-        ids = ids * 32 + codes[:, k]
-        unique, inv = np.unique(ids, return_inverse=True)
-        assignment = csr_matrix(
-            (np.ones(len(ids), F), (np.arange(len(ids)), inv)), shape=(len(ids), len(unique))
-        )
-        out.append((inv, Q @ assignment))
-    return out
-
-
-def write_market(f, rows, d, features, pref=None):
+def write_market(f, rows, d, features):
     ids = d["items"]
     q = csr_matrix((d["vals"], d["indices"], d["indptr"]), shape=(len(rows), len(ids)))
-    pop = d["pop"]
+
     views = {k: (norm(q @ x), x) for k, x in features.items()}
-    codes = prefix(pref, q) if pref is not None else []
+
     for b in range(0, len(rows), 48):
         batch = rows[b : b + 48]
         out = [{} for _ in batch]
@@ -62,20 +48,5 @@ def write_market(f, rows, d, features, pref=None):
 
         for k, (ctx, x) in views.items():
             add(k, ctx[b : b + 48] @ x.T)
-        if codes:
-            score = np.zeros((len(batch), len(ids)), F)
-            for level, (idx, w) in enumerate(codes):
-                score += (4**level) * w[b : b + 48].toarray()[:, idx]
-            # Popularity breaks collisions. No match means no recommendation.
-            match = score > 0
-            score += match * (0.001 * np.log1p(pop))
-            score[~match] = -1
-            for m, (_, a, t, l, ban) in enumerate(batch):
-                s = score[m]
-                chosen = g.top(s, ids, 100 + len(ban))
-                blocked = set(ban)
-                out[m]["prefix"] = [int(i) for i in ids[chosen[s[chosen] > 0]] if i not in blocked][
-                    :100
-                ]
         for (u, a, *_), record in zip(batch, out):
             f.write(json.dumps([u, a, record], separators=(",", ":")) + "\n")

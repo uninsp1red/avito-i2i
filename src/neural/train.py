@@ -6,7 +6,7 @@ import json
 import hashlib
 import platform
 import sys
-import random
+
 import numpy as np
 import duckdb
 import torch
@@ -47,7 +47,7 @@ def fit(model, data, args):
         for b in torch.randperm(len(batches)).tolist():
             x, e, j = batches[b]
             opt.zero_grad(set_to_none=True)
-            loss = model.loss(x[j], e[j], args.negatives)
+            loss = model.loss(x[j], e[j])
             loss.backward()
             opt.step()
             total += float(loss.detach()) * len(j)
@@ -87,12 +87,6 @@ def predict(model, vocab, rows, args):
         forbidden = []
         for j, (u, a, t, events) in enumerate(sample):
             seq, blocked = make_query(a, t, events, idx, args.length)
-            if args.shuffle and seq:
-                # Keep the actual anchor fixed. Shuffle only earlier tokens and their event types together.
-                end = len(seq) - int(a in idx)
-                past = seq[:end]
-                random.Random(f"{args.seed}/{u}/{a}").shuffle(past)
-                seq = past + seq[end:]
             if seq:
                 x[j, : len(seq)], e[j, : len(seq)] = torch.tensor(seq).T
             forbidden.append([idx[i] for i in blocked if i in idx])

@@ -77,16 +77,14 @@ if __name__ == "__main__":
         folder = CACHE / f"neural_{h}"
         folder.mkdir(exist_ok=True)
         with (folder / "long.jsonl").open("w") as f:
-            for (u, a, t, cu, ca, truth), (ranks, latest, blocked, src, graph) in stream(
-                db, tables, multi, profiles
-            ):
+            for (u, a), (ranks, latest, blocked, src, graph) in stream(db, tables, multi, profiles):
                 neighbors = mix([graph.get(i, []) for i in latest[:3]])
                 lists = [src["knn"], src["cosine"], neighbors, src["direct"]]
-                old = shortlist([ranks["base"], mix(lists), src["local"], src["region"]], blocked)
+                old = shortlist([ranks, mix(lists), src["local"], src["region"]], blocked)
                 mixed = [x for row in zip_longest(*lists) for x in row if x is not None]
-                more = [*ranks["base"], *mixed, *src["local"], *src["region"]]
+                more = [*ranks, *mixed, *src["local"], *src["region"]]
                 extended = list(dict.fromkeys(old + [i for i in more if i not in blocked]))[:200]
-                f.write(json.dumps([u, a, len(old), extended, list(truth)]) + "\n")
+                f.write(json.dumps([u, a, len(old), extended]) + "\n")
         db.execute(f"""COPY (WITH tmp AS (SELECT json[0]::INT u,json[1]::INT a,
             (json[3]::INT[])[:json[2]::INT] ids FROM read_json_objects('{folder}/long.jsonl',format='newline_delimited'))
             SELECT u,a,unnest(ids) i,generate_subscripts(ids,1) pos FROM tmp)
@@ -100,14 +98,12 @@ if __name__ == "__main__":
             model="auto",
             hours=h,
             name="auto8",
-            shuffle=False,
             seed=42,
             threads=3,
             dim=32,
             epochs=8,
             batch=512,
             length=20,
-            negatives=64,
             lr=0.004,
         )
     )

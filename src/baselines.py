@@ -37,8 +37,6 @@ def prepare(db, cutoff):
         f"""SELECT user_id u, anchor_item_id a,anchor_view_offset_us t,m,r,l
         FROM '{ROOT}/requests.parquet' JOIN items ON anchor_item_id=i""",
     )
-    # Пустое поле сохраняет схему запросов. Истинные цели доступны только в evaluate.py.
-    run("labels", "SELECT u,a,[]::INTEGER[] truth FROM queries")
     run("eval_q", "FROM queries")
     run(
         "stats",
@@ -57,19 +55,12 @@ def prepare(db, cutoff):
     for name, keys, order in [
         ("region", "m,r", "views7 DESC,i"),
         ("local", "m,r,l", "views7 DESC,i"),
-        ("contacts", "m,r", "msg7 DESC,views7 DESC,i"),
     ]:
         run(
             name,
             f"""SELECT {keys},i,row_number() OVER(PARTITION BY {keys} ORDER BY {order}) pos
                      FROM pool WHERE views7>0 OR msg7>0 QUALIFY pos<=150""",
         )
-    run(
-        "cold_pool",
-        f"""
-        SELECT m,r,l,i,first_t FROM pool WHERE first_t IS NULL OR first_t>={start}
-        QUALIFY row_number() OVER(PARTITION BY m,r,l ORDER BY hash(i),i)<=256""",
-    )
     run(
         "profiles",
         """
@@ -78,7 +69,6 @@ def prepare(db, cutoff):
         )
         SELECT u,i,t,e,m,r FROM user_events LEFT JOIN items USING(i)""",
     )
-    run("prior", """SELECT u,min(t) first_u FROM profiles GROUP BY u""")
     # Unique buyers who saw both items among three preceding views within 30 min.
     run(
         "pairs",

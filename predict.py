@@ -145,35 +145,20 @@ def process(src, *, data=DATA, keep_pool=False):
 
 
 def main():
-    from validate import compare, export
+    from validate import export
 
     parser = argparse.ArgumentParser(description=__doc__)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--extra", action="store_true", help="Also infer requests_extra.parquet")
-    mode.add_argument(
-        "--extract",
-        action="store_true",
-        help="Export the submitted subset from archived predictions without inference",
-    )
+    parser.add_argument("--extra", action="store_true", help="Also infer requests_extra.parquet")
     parser.add_argument("--workers", type=int, choices=(1, 2), default=1)
     args = parser.parse_args()
-    if args.extract:
-        out = export([ROOT / "answer_extra.csv"], subset=True)
-        if not compare(out, ROOT / "answer.csv"):
-            raise RuntimeError("Archived predictions disagree")
-        return
     LOG.mkdir(exist_ok=True, parents=True)
     main_part = process(DATA / "requests.parquet")
-    out = export([main_part])
-    if (ROOT / "answer.csv").exists():
-        compare(out, ROOT / "answer.csv")
+    export([main_part])
     if args.extra:
         inputs = split_requests()
         with ThreadPoolExecutor(args.workers) as pool:
             parts = list(pool.map(process, inputs))
-        out = export([main_part, *parts], extra=True)
-        if (ROOT / "answer_extra.csv").exists():
-            compare(out, ROOT / "answer_extra.csv")
+        export([main_part, *parts], extra=True)
 
 
 if __name__ == "__main__":

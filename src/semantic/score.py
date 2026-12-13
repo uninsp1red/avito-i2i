@@ -1,10 +1,5 @@
-def merge(votes, hist, long, source):
+def merge(votes, hist, long):
     scores = votes.copy()
-    pos = 0
-    for i in source:
-        if i not in hist:
-            pos += 1
-            scores[i] = scores.get(i, 0) + 1 / (20 + pos)
     # Для возвратов используем оценку из истории вместо суммы голосов соседей.
     scores.update(hist)
     seq = sorted(scores, key=scores.get, reverse=True)

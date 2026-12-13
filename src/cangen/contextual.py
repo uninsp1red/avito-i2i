@@ -37,6 +37,4 @@ def build_sources(snap, rows):
     overlap = remove_self(scaled(q, 1 / (deg + 2)) @ binary.T, users)
     strong = scaled(overlap, 1 / num) @ x.power(2)
     out["intent"] = shortlist(scaled(strong, (deg + 4) ** -0.25))
-    # Compare higher anchor weight and profile-only within the same graph.
-    out["focus"] = shortlist(walk(profile + anchor * 4))
     return out

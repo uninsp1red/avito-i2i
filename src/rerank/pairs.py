@@ -5,7 +5,6 @@ import time
 B = Path(__file__).resolve().parent
 C = B.parent / "cache"
 H = 3600000000
-TRAIN = (240,)
 
 
 def path(h):

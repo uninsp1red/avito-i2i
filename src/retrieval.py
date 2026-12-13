@@ -1,4 +1,4 @@
-"""Paired retrieval comparisons. No optimization or test-day access."""
+"""Combine recent history and item neighbours inside the anchor market."""
 
 from collections import defaultdict
 from bisect import bisect_left
@@ -6,8 +6,6 @@ from bisect import bisect_left
 import duckdb
 from baselines import H, OUT
 from retrieval_data import FOLDS
-
-HISTORY = {"base": (24, 3), "fast": (6, 3), "slow": (72, 3), "fav1": (24, 1), "fav6": (24, 6)}
 
 
 def rank_history(profile, t, a):
@@ -22,16 +20,12 @@ def rank_history(profile, t, a):
             by_item[i].append((ts, e))
     for i in blocked:
         by_item.pop(i, None)
-    scores = defaultdict(dict)
-    for i, events in by_item.items():
-        for key, (half, w) in HISTORY.items():
-            scores[key][i] = sum((w if e else 1) * 2 ** ((ts - t) / (half * H)) for ts, e in events)
-        # One contribution per action type in each 30-minute bucket.
-        buckets = {(ts // (H // 2), e): ts for ts, e in events}
-        scores["cap"][i] = sum(
-            (3 if e else 1) * 2 ** ((ts - t) / (24 * H)) for (_, e), ts in buckets.items()
-        )
-    ranks = {k: sorted(scores[k], key=lambda i: (-scores[k][i], i)) for k in (*HISTORY, "cap")}
+    # Просмотр имеет вес 1, избранное — 3. За сутки вес уменьшается вдвое.
+    scores = {
+        i: sum((3 if e else 1) * 2 ** ((ts - t) / (24 * H)) for ts, e in events)
+        for i, events in by_item.items()
+    }
+    ranks = sorted(scores, key=lambda i: (-scores[i], i))
     latest = sorted(by_item, key=lambda i: (-by_item[i][-1][0], i))
     return ranks, blocked, latest
 
@@ -74,13 +68,9 @@ def load(hours):
     tables = {
         k: lookup(
             k,
-            "(m,r,l)"
-            if k in ("hot", "fresh", "local")
-            else "(m,r)"
-            if k in ("region", "contacts")
-            else "a",
+            "(m,r,l)" if k == "local" else "(m,r)" if k == "region" else "a",
         )
-        for k in ("hot", "fresh", "local", "region", "contacts", "knn", "cosine", "direct")
+        for k in ("local", "region", "knn", "cosine", "direct")
     }
     multi = dict(
         db.execute("""SELECT a,list(i ORDER BY pos) FROM multi
@@ -94,19 +84,17 @@ def load(hours):
 
 
 def stream(db, tables, multi, profiles):
-    for u, a, t, m, r, l, truth, cu, ca in db.execute("FROM queries ORDER BY u,m,r,t,a").fetchall():
+    for u, a, t, m, r, l in db.execute(
+        "SELECT u,a,t,m,r,l FROM queries ORDER BY u,m,r,t,a"
+    ).fetchall():
         events = profiles.get((u, m, r), [])
         stop = bisect_left(events, t, key=lambda e: e[1])
         ranks, blocked, latest = rank_history(events[:stop], t, a)
         src = {
             k: tab.get(
-                (m, r, l)
-                if k in ("hot", "fresh", "local")
-                else (m, r)
-                if k in ("region", "contacts")
-                else a,
+                (m, r, l) if k == "local" else (m, r) if k == "region" else a,
                 [],
             )
             for k, tab in tables.items()
         }
-        yield (u, a, t, cu, ca, set(truth)), (ranks, latest, blocked, src, multi)
+        yield (u, a), (ranks, latest, blocked, src, multi)
