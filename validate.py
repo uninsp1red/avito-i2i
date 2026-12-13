@@ -56,15 +56,18 @@ def check(file, extra=False, requests=None):
     assert not any(v for k, v in counts.items() if k != "n"), counts
     db.execute("""create temp table short as select q.*,if(items='',0,len(string_split(items,' '))) n
         from result join q using(rid) where items='' or len(string_split(items,' '))<10""")
+    # Keep the request even when every item in the market has a prior contact.
     shortages = db.sql(f"""with c as (select item_id i,microcat_id m,region_id r from '{cat}'
          semi join short on microcat_id=short.m and region_id=short.r),
         firsts as (select item_id i,min(event_time_offset_us) ts from '{hist}' semi join c on c.i=item_id group by 1)
-        select rid,n,countif(i<>a) catalog_available,countif(i<>a and ts<t) seen_before
-        from short join c using(m,r) left join firsts using(i) anti join messages using(u,i)
+        select rid,n,countif(c.i<>a and msg.i is null) catalog_available,
+        countif(c.i<>a and msg.i is null and ts<t) seen_before
+        from short left join c using(m,r) left join firsts using(i)
+        left join messages msg on msg.u=short.u and msg.i=c.i
         group by rid,n order by rid""").fetchall()
     assert len(shortages) == len(keys) - sizes[10] and all(
         n == avail for _, n, avail, prior in shortages
-    ), shortages[:5]
+    ), (len(shortages), len(keys) - sizes[10], [row for row in shortages if row[1] != row[2]][:5])
     report = dict(
         requests=len(keys),
         rows_by_length=dict(sorted(sizes.items())),
